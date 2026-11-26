@@ -6,6 +6,21 @@ Four Hermes Agent profiles, one Kanban board, and a human gate before anything i
 
 Mức tự chủ là L1: agent soạn nháp và ghi file. Agent không gửi email, không đăng bài, không trả lời khách.
 
+## Server
+
+Gateway và dispatcher nằm ở profile `default`. Bốn profile marketing nằm trong `profiles/`. Chi tiết từng file: [vps-tree.md](vps-tree.md).
+
+```text
+~/.hermes/                                   # server
+├── config.yaml, .env                        # profile default: gateway chung + dispatcher
+├── kanban.db                            [H]
+└── profiles/
+    ├── mkt-lead/                            # + .env [B], scripts/ (chép từ deploy/scripts)
+    ├── mkt-research/                        # + .env [B]
+    ├── mkt-content/                         # + .env [B]
+    └── mkt-review/                          # + .env [B]
+```
+
 ## Sơ đồ
 
 ```text
@@ -97,11 +112,11 @@ Ba job là cron no-agent của `mkt-lead`, không tốn token. `jobs.json` cài 
 
 Script cron tạo card bằng CLI, nên phải gọi `notify-subscribe`. Chat tạo card thì Hermes tự subscribe.
 
-## Cây trên VPS
+## Repo sẽ dựng
 
-[vps-tree.md](vps-tree.md) là trạng thái đĩa sau khi cài. Ký hiệu: **[S]** có sẵn từ Hermes, **[C]** chép từ repo, **[H]** Hermes tự tạo, **[K]** chỉ khi bật tính năng đó.
+[vps-tree.md](vps-tree.md) là trạng thái đĩa sau khi cài. Ký hiệu: **[S]** có sẵn từ Hermes, **[C]** chép từ repo, **[H]** Hermes tự tạo, **[K]** chỉ khi bật tính năng đó. Cây server rút gọn nằm ở đầu trang.
 
-Năm repo sẽ dựng khi triển khai, chưa có file trong repo này:
+Năm repo nguồn chưa có file trong repo này:
 
 | Repo | Việc |
 |---|---|
