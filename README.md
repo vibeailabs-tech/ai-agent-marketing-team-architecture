@@ -1,6 +1,6 @@
 # AI agent marketing team architecture
 
-Four Hermes Agent profiles, one Kanban board, and a human gate before anything is published. The team drafts marketing work. A person approves it and posts it themselves.
+Two Telegram doors on one Hermes install. `default` handles miscellaneous work. `mkt-lead` handles marketing. Marketing drafts wait for a person to approve them, and that person posts them.
 
 **Trạng thái:** thiết kế, chưa có skill, chưa cài lên VPS. Đã đối chiếu với [docs Hermes Agent](https://hermes-agent.nousresearch.com/docs) ngày 26/11/2026.
 
@@ -21,31 +21,40 @@ Gateway và dispatcher nằm ở profile `default`. Bốn profile marketing nằ
     └── mkt-review/                          # + .env [B]
 ```
 
-## Sơ đồ
+## Hai cửa
 
 ```text
-Người (trưởng phòng, nhân viên)
-      │ Telegram, allowlist
-      ▼
-  mkt-lead          điều phối: hỏi lại, tạo card, comment, unblock
-      │
-      ▼  Board Kanban trên gateway của profile default
-  mkt-research ──► mkt-content ──► mkt-review ──► block, chờ người duyệt
-      │
-      └ delegate_task: 5 sub-agent khi audit
-
-Não công ty (chỉ đọc): /srv/hermes/company/shared-skills/company-brain
-Việc làm:              /srv/hermes/mkt/workspace
+Người
+  │ hai bot Telegram, hai allowlist
+  │
+  ├─ cửa 1  default                 việc linh tinh
+  │         hỏi đáp, não công ty, workspace trợ lý
+  │
+  └─ cửa 2  mkt-lead                việc marketing
+            hỏi lại, tạo card, comment, unblock
+              │
+              ▼  Board Kanban. Gateway của default đẩy card
+        mkt-research ──► mkt-content ──► mkt-review ──► chờ người duyệt
+              │
+              └ delegate_task: 5 sub-agent khi audit
 ```
 
-Gateway chạy một process ở profile `default` và phục vụ mọi profile. Board dùng chung là `~/.hermes/kanban.db`. Bot Mode trên desktop chỉ là giao diện của profile. Pipeline chịu restart và có người duyệt giữa chừng là Kanban.
+Cửa 1 và cửa 2 là hai cuộc chat. Lịch sử và bộ nhớ không đi chung. Não công ty trên đĩa thì cửa 1 và ba worker marketing đều đọc được.
+
+Gateway chạy một process ở `default` và phục vụ cả `mkt-lead`. Board dùng chung là `~/.hermes/kanban.db`. Đóng chat trợ lý thì card marketing vẫn chạy, vì dispatcher nằm ở gateway. Cron marketing báo vào bot của cửa 2.
+
+## Đường dẫn
+
+Não công ty, chỉ đọc: `/srv/hermes/company/shared-skills/company-brain`  
+Việc marketing: `/srv/hermes/mkt/workspace`  
+Việc linh tinh: `/srv/hermes/tro-ly/workspace`
 
 ## Profile
 
 | Profile | Vai | Tool trên Telegram / worker | Model | Skill |
 |---|---|---|---|---|
-| `default` | Trợ lý chung, giữ gateway và dispatcher | hỏi đáp | model sẵn có của VPS | `tl-hoi-dap`, `company-brain` |
-| `mkt-lead` | Điều phối, không tự viết | `kanban`, `clarify`, `memory`, `skills` | mạnh | `mkt-plan` |
+| `default` | Cửa 1: việc linh tinh. Giữ gateway và dispatcher | hỏi đáp | model sẵn có của VPS | `tl-hoi-dap`, `company-brain` |
+| `mkt-lead` | Cửa 2: điều phối marketing, không tự viết | `kanban`, `clarify`, `memory`, `skills` | mạnh | `mkt-plan` |
 | `mkt-research` | Brief, audit, đối thủ, SEO | `web`, `file`, `terminal`, `skills`, `delegation` | trung bình; sub-agent rẻ | `mkt-brief`, `mkt-audit`, `mkt-page-scan`, `mkt-competitors`, `mkt-seo` |
 | `mkt-content` | Viết nội dung | `file`, `skills` | rẻ, viết tiếng Việt | `mkt-social`, `mkt-emails`, `mkt-copy`, `mkt-ads` |
 | `mkt-review` | Chấm bài, giữ cổng duyệt | `file`, `skills` | khác model của content | `mkt-review-check` |
@@ -67,9 +76,13 @@ kanban:
 
 Khóa này nằm trong `~/.hermes/config.yaml` của profile `default`, nơi gateway chạy. `review_dispatch: false` vì cổng duyệt là người và profile `mkt-review`, không phải skill review code `sdlc-review`.
 
-## Luồng một yêu cầu
+## Luồng
 
-1. Người nhắn `mkt-lead`. Lead hỏi lại nếu thiếu thông tin.
+**Cửa 1, `default`.** Người nhắn bot trợ lý. Agent trả lời trong chat đó, đọc `company-brain` và workspace `/srv/hermes/tro-ly/workspace`. Cửa này không tạo card marketing. Câu "duyệt" gửi vào đây không mở card đang chờ.
+
+**Cửa 2, `mkt-lead`.** Người nhắn bot phòng marketing.
+
+1. Lead hỏi lại nếu thiếu thông tin.
 2. Lead tạo ba card nối bằng `parents`. Mỗi card ghim skill của profile nhận việc, và workspace là `dir:/srv/hermes/mkt/workspace`.
 3. `mkt-research` viết `work/<id>/brief.md` rồi `kanban_complete`.
 4. `mkt-content` đọc brief và `company-brain`, viết `work/<id>/drafts/` rồi `kanban_complete`.
